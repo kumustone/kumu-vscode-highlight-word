@@ -3,31 +3,20 @@ import * as vscode from 'vscode';
 let highlightDecorationType: vscode.TextEditorDecorationType;
 let currentHighlightedWord: string | null = null;
 let currentEditor: vscode.TextEditor | undefined;
+let debounceTimer: NodeJS.Timeout | undefined;
 
-// 颜色配置参考：
-// 1. VS Code 官方主题标准: https://code.visualstudio.com/api/references/theme-color
-//    - editor.wordHighlightBackground: 标识符高亮背景
-//    - editor.selectionHighlightBackground: 相同内容选择高亮
-// 2. vim-illuminate (3.7k+ stars): https://github.com/RRethy/vim-illuminate
-//    - 使用 Visual 和 IncSearch 高亮组
-// 3. highlight-words VS Code 扩展 (100k+ 下载): 使用高对比度黄/蓝色
-
-// 颜色配置 - Dark Theme
-// 背景色: RAL 6038 荧光绿
-// 前景色: PANTONE 425 C 炭灰
+// 颜色配置 - Dark Theme (匹配 Noctis 紫色系)
 const DARK_THEME_COLORS = {
-    backgroundColor: '#00F70066',    // RAL 6038 荧光绿 40%透明度 (66 = 102/255)
-    borderColor: '#00F70099',        // 同色系边框 60%透明度 (99 = 153/255)
-    color: '#333333'                 // PANTONE 425 C 炭灰
+    backgroundColor: '#bc6ec533',    // Noctis function 紫 20%
+    borderColor: '#bc6ec54D',        // 同色系 30%
+    color: '#ffffff'                 // 纯白，确保可读性
 };
 
-// 颜色配置 - Light Theme
-// 背景色: PANTONE 2925 C 亮蓝
-// 前景色: PANTONE Cool Gray 11 C 深灰
+// 颜色配置 - Light Theme (降低饱和度)
 const LIGHT_THEME_COLORS = {
-    backgroundColor: '#009CDE4D',    // PANTONE 2925 C 亮蓝 30%透明度 (4D = 77/255)
-    borderColor: '#009CDE80',        // 同色系边框 50%透明度 (80 = 128/255)
-    color: '#4A4A4A'                 // PANTONE Cool Gray 11 C 深灰
+    backgroundColor: '#4f97d74D',    // Noctis keyword 蓝 30%
+    borderColor: '#4f97d780',        // 同色系 50%
+    color: '#1a1a1a'                 // 近黑
 };
 
 export function activate(context: vscode.ExtensionContext) {
@@ -59,10 +48,10 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
-    // 监听选择变化（核心功能）
+    // 监听选择变化（核心功能，带防抖）
     context.subscriptions.push(
         vscode.window.onDidChangeTextEditorSelection((e) => {
-            handleSelectionChange(e.textEditor, e.selections);
+            handleSelectionChangeDebounced(e.textEditor, e.selections);
         })
     );
 
@@ -126,10 +115,6 @@ export function activate(context: vscode.ExtensionContext) {
 
 /**
  * 获取当前主题的颜色配置
- * 支持5个配置项：
- * - darkBackgroundColor / darkForegroundColor
- * - lightBackgroundColor / lightForegroundColor
- * - borderColor（可选，默认与background一致）
  */
 function getThemeColors(): { backgroundColor: string; borderColor: string; color: string } {
     const config = vscode.workspace.getConfiguration('highlightSelectedWord');
@@ -139,19 +124,15 @@ function getThemeColors(): { backgroundColor: string; borderColor: string; color
     const isLightTheme = themeKind === vscode.ColorThemeKind.Light || themeKind === vscode.ColorThemeKind.HighContrastLight;
 
     if (isLightTheme) {
-        // Light主题：读取 lightBackgroundColor 和 lightForegroundColor
         const backgroundColor = config.get<string>('lightBackgroundColor', LIGHT_THEME_COLORS.backgroundColor);
         const color = config.get<string>('lightForegroundColor', LIGHT_THEME_COLORS.color);
-        // borderColor 可选，默认与 background 一致
-        const borderColor = config.get<string>('borderColor') || backgroundColor;
+        const borderColor = config.get<string>('lightBorderColor') || LIGHT_THEME_COLORS.borderColor;
 
         return { backgroundColor, borderColor, color };
     } else {
-        // Dark主题：读取 darkBackgroundColor 和 darkForegroundColor
         const backgroundColor = config.get<string>('darkBackgroundColor', DARK_THEME_COLORS.backgroundColor);
         const color = config.get<string>('darkForegroundColor', DARK_THEME_COLORS.color);
-        // borderColor 可选，默认与 background 一致
-        const borderColor = config.get<string>('borderColor') || backgroundColor;
+        const borderColor = config.get<string>('darkBorderColor') || DARK_THEME_COLORS.borderColor;
 
         return { backgroundColor, borderColor, color };
     }
@@ -181,6 +162,24 @@ function createDecorationType(): void {
 }
 
 /**
+ * 防抖处理的选择变化
+ */
+function handleSelectionChangeDebounced(
+    editor: vscode.TextEditor,
+    selections: readonly vscode.Selection[]
+): void {
+    // 清除之前的定时器
+    if (debounceTimer) {
+        clearTimeout(debounceTimer);
+    }
+
+    // 50ms 防抖
+    debounceTimer = setTimeout(() => {
+        handleSelectionChange(editor, selections);
+    }, 50);
+}
+
+/**
  * 处理选择变化
  */
 function handleSelectionChange(
@@ -192,21 +191,16 @@ function handleSelectionChange(
 
     if (!enabled) return;
 
-    // 只处理单个选择
-    if (selections.length !== 1) {
+    // 支持多光标：找到第一个非空选区
+    const activeSelection = selections.find(s => !s.isEmpty);
+
+    // 如果没有非空选区，清除高亮
+    if (!activeSelection) {
         clearHighlight();
         return;
     }
 
-    const selection = selections[0];
-
-    // 如果选择为空（只是点击），清除高亮
-    if (selection.isEmpty) {
-        clearHighlight();
-        return;
-    }
-
-    const selectedText = editor.document.getText(selection);
+    const selectedText = editor.document.getText(activeSelection);
 
     // 如果选择的内容和当前高亮的不一样，更新高亮
     if (selectedText !== currentHighlightedWord) {
@@ -218,6 +212,7 @@ function handleSelectionChange(
  * 高亮指定单词
  */
 function highlightWord(editor: vscode.TextEditor, word: string): void {
+    // 修复：空字符串检查
     if (!word || word.trim() === '') {
         clearHighlight();
         return;
@@ -233,10 +228,15 @@ function highlightWord(editor: vscode.TextEditor, word: string): void {
     // 转义特殊字符
     const escapedWord = escapeRegExp(word);
 
+    // 修复：转义后为空字符串的检查
+    if (escapedWord === '') {
+        clearHighlight();
+        return;
+    }
+
     // 构建正则表达式
     let pattern: string;
     if (wholeWord) {
-        // 使用单词边界
         pattern = `\\b${escapedWord}\\b`;
     } else {
         pattern = escapedWord;
@@ -281,5 +281,8 @@ function escapeRegExp(string: string): string {
 export function deactivate() {
     if (highlightDecorationType) {
         highlightDecorationType.dispose();
+    }
+    if (debounceTimer) {
+        clearTimeout(debounceTimer);
     }
 }
