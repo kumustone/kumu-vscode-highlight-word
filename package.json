@@ -1,0 +1,95 @@
+{
+  "name": "highlight-selected-word",
+  "displayName": "Highlight Selected Word",
+  "description": "高亮选中的单词，类似 Vim 的 * 功能",
+  "version": "1.0.0",
+  "publisher": "your-name",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-name/vscode-highlight-word"
+  },
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Highlight Selected Word",
+      "properties": {
+        "highlightSelectedWord.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用单词高亮功能"
+        },
+        "highlightSelectedWord.backgroundColor": {
+          "type": "string",
+          "default": "rgba(255, 255, 0, 0.3)",
+          "description": "高亮背景颜色"
+        },
+        "highlightSelectedWord.darkBackgroundColor": {
+          "type": "string",
+          "default": "#00F70066",
+          "description": "Dark主题高亮背景色（默认 RAL 6038 荧光绿 40%透明度）"
+        },
+        "highlightSelectedWord.darkForegroundColor": {
+          "type": "string",
+          "default": "#333333",
+          "description": "Dark主题高亮文字颜色（默认 PANTONE 425 C 炭灰）"
+        },
+        "highlightSelectedWord.lightBackgroundColor": {
+          "type": "string",
+          "default": "#009CDE4D",
+          "description": "Light主题高亮背景色（默认 PANTONE 2925 C 亮蓝 30%透明度）"
+        },
+        "highlightSelectedWord.lightForegroundColor": {
+          "type": "string",
+          "default": "#4A4A4A",
+          "description": "Light主题高亮文字颜色（默认 PANTONE Cool Gray 11 C 深灰）"
+        },
+        "highlightSelectedWord.borderColor": {
+          "type": "string",
+          "default": "",
+          "description": "高亮边框颜色（为空时与背景色一致）"
+        },
+        "highlightSelectedWord.wholeWord": {
+          "type": "boolean",
+          "default": true,
+          "description": "仅匹配完整单词"
+        },
+        "highlightSelectedWord.caseSensitive": {
+          "type": "boolean",
+          "default": false,
+          "description": "区分大小写"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "highlightSelectedWord.toggle",
+        "title": "Toggle Highlight",
+        "category": "Highlight Word"
+      },
+      {
+        "command": "highlightSelectedWord.clear",
+        "title": "Clear Highlight",
+        "category": "Highlight Word"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.74.0",
+    "typescript": "^5.0.0"
+  }
+}

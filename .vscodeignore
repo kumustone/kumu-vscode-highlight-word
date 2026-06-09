@@ -1,0 +1,19 @@
+# 开发相关文件
+.vscode/**
+.vscode-test/**
+node_modules/**
+src/**
+.gitignore
+.yarnrc
+webpack.config.js
+tsconfig.json
+
+# 打包输出
+*.vsix
+
+# 脚本（用户自行运行）
+install.sh
+uninstall.sh
+
+# 开发文档（README.md 需要保留）
+# README.md - 保留用于展示
